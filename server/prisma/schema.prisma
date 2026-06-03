@@ -1,0 +1,158 @@
+// TripBuddy AI — Prisma schema
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum TripStatus {
+  DRAFT
+  PLANNED
+  COMPLETED
+  CANCELLED
+}
+
+enum Budget {
+  LOW
+  MEDIUM
+  HIGH
+  LUXURY
+}
+
+model User {
+  id           String     @id @default(uuid())
+  name         String
+  email        String     @unique
+  password     String
+  role         Role       @default(USER)
+  avatarUrl    String?
+  resetToken   String?
+  resetExpires DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  trips        Trip[]
+  reviews      Review[]
+  bookmarks    Bookmark[]
+
+  @@map("users")
+}
+
+model Destination {
+  id          String     @id @default(uuid())
+  name        String
+  country     String
+  description String?
+  imageUrl    String?
+  latitude    Float?
+  longitude   Float?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  hotels      Hotel[]
+  activities  Activity[]
+  reviews     Review[]
+  bookmarks   Bookmark[]
+
+  @@unique([name, country])
+  @@map("destinations")
+}
+
+model Trip {
+  id            String     @id @default(uuid())
+  title         String
+  source        String
+  destination   String
+  startDate     DateTime
+  endDate       DateTime
+  travelers     Int        @default(1)
+  budget        Budget     @default(MEDIUM)
+  status        TripStatus @default(DRAFT)
+  itinerary     Json?      // AI-generated day-by-day plan
+  estimatedCost Float?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("trips")
+}
+
+model Hotel {
+  id            String      @id @default(uuid())
+  name          String
+  address       String?
+  pricePerNight Float?
+  rating        Float?
+  imageUrl      String?
+  createdAt     DateTime    @default(now())
+
+  destinationId String
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+  reviews       Review[]
+
+  @@index([destinationId])
+  @@map("hotels")
+}
+
+model Activity {
+  id            String      @id @default(uuid())
+  name          String
+  category      String?     // attraction | restaurant | activity
+  description   String?
+  cost          Float?
+  durationMins  Int?
+  createdAt     DateTime    @default(now())
+
+  destinationId String
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@index([destinationId])
+  @@map("activities")
+}
+
+model Review {
+  id            String       @id @default(uuid())
+  rating        Int          // 1..5
+  comment       String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  destinationId String?
+  destination   Destination? @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  hotelId       String?
+  hotel         Hotel?       @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([destinationId])
+  @@index([hotelId])
+  @@map("reviews")
+}
+
+model Bookmark {
+  id            String      @id @default(uuid())
+  createdAt     DateTime    @default(now())
+
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  destinationId String
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, destinationId])
+  @@map("bookmarks")
+}

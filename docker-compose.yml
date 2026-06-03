@@ -1,0 +1,51 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: tripbuddy_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tripbuddy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tripbuddy}
+      POSTGRES_DB: ${POSTGRES_DB:-tripbuddy}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tripbuddy}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: tripbuddy_server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tripbuddy}:${POSTGRES_PASSWORD:-tripbuddy}@db:5432/${POSTGRES_DB:-tripbuddy}?schema=public
+    env_file:
+      - ./server/.env
+    ports:
+      - "5000:5000"
+    command: sh -c "npx prisma migrate deploy && node dist/server.js"
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: tripbuddy_client
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "5173:80"
+
+volumes:
+  db_data:
